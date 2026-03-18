@@ -297,7 +297,7 @@ MIT — libre d'utilisation, modification et distribution.
 Pour toute question ou problème :
 
 📧 Email: kajdalw@gmail.com
-🐛 Issues: GitHub Issues
+ 🐛 Issues: [GitHub Issues](https://github.com/walidKajdal/financial-portfolio-platform/issues)
 
 ---
 
