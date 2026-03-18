@@ -1,0 +1,204 @@
+{
+  "problem_type_rules": [
+    {
+      "id": "PT001",
+      "name": "Classification Binaire",
+      "conditions": {
+        "target_type": "categorical",
+        "target_unique_values": {"max": 2}
+      },
+      "recommendation": "Classification Binaire",
+      "algorithms": ["Logistic Regression", "Random Forest", "XGBoost", "SVM", "Neural Network"],
+      "explanation": "La variable cible est catégorielle avec 2 classes → problème de classification binaire."
+    },
+    {
+      "id": "PT002",
+      "name": "Classification Multiclasse",
+      "conditions": {
+        "target_type": "categorical",
+        "target_unique_values": {"min": 3, "max": 20}
+      },
+      "recommendation": "Classification Multiclasse",
+      "algorithms": ["Random Forest", "XGBoost", "SoftMax Regression", "Neural Network"],
+      "explanation": "La variable cible est catégorielle avec plusieurs classes → classification multiclasse."
+    },
+    {
+      "id": "PT003",
+      "name": "Régression",
+      "conditions": {
+        "target_type": "numerical",
+        "target_continuous": true
+      },
+      "recommendation": "Régression",
+      "algorithms": ["Linear Regression", "Ridge", "Lasso", "Random Forest Regressor", "XGBoost Regressor"],
+      "explanation": "La variable cible est numérique continue → problème de régression."
+    },
+    {
+      "id": "PT004",
+      "name": "Clustering",
+      "conditions": {
+        "target_type": "none",
+        "labeled": false
+      },
+      "recommendation": "Clustering (Non supervisé)",
+      "algorithms": ["K-Means", "DBSCAN", "Hierarchical Clustering", "Gaussian Mixture"],
+      "explanation": "Pas de variable cible → apprentissage non supervisé, clustering."
+    },
+    {
+      "id": "PT005",
+      "name": "Série Temporelle",
+      "conditions": {
+        "has_datetime_index": true,
+        "target_type": "numerical"
+      },
+      "recommendation": "Prévision de Série Temporelle",
+      "algorithms": ["ARIMA", "SARIMA", "Prophet", "LSTM", "XGBoost avec features temporelles"],
+      "explanation": "Données avec index temporel → modèle de série temporelle."
+    }
+  ],
+
+  "preprocessing_rules": [
+    {
+      "id": "PR001",
+      "condition": "missing_values_ratio > 0.4",
+      "action": "DROP_COLUMN",
+      "explanation": "Plus de 40% de valeurs manquantes → supprimer la colonne."
+    },
+    {
+      "id": "PR002",
+      "condition": "missing_values_ratio > 0.05 AND missing_values_ratio <= 0.4 AND feature_type == 'numerical'",
+      "action": "IMPUTE_MEDIAN",
+      "explanation": "Valeurs manquantes modérées sur variable numérique → imputation par médiane (robuste aux outliers)."
+    },
+    {
+      "id": "PR003",
+      "condition": "missing_values_ratio > 0.05 AND feature_type == 'categorical'",
+      "action": "IMPUTE_MODE",
+      "explanation": "Valeurs manquantes sur variable catégorielle → imputation par mode."
+    },
+    {
+      "id": "PR004",
+      "condition": "feature_type == 'categorical' AND unique_ratio < 0.05",
+      "action": "ONE_HOT_ENCODING",
+      "explanation": "Variable catégorielle à faible cardinalité → One-Hot Encoding."
+    },
+    {
+      "id": "PR005",
+      "condition": "feature_type == 'categorical' AND unique_ratio >= 0.05",
+      "action": "TARGET_ENCODING",
+      "explanation": "Variable catégorielle à haute cardinalité → Target Encoding pour éviter l'explosion dimensionnelle."
+    },
+    {
+      "id": "PR006",
+      "condition": "feature_type == 'numerical' AND skewness > 1.5",
+      "action": "LOG_TRANSFORM",
+      "explanation": "Distribution très asymétrique → transformation logarithmique pour normaliser."
+    },
+    {
+      "id": "PR007",
+      "condition": "algorithm_family == 'linear' OR algorithm_family == 'svm'",
+      "action": "STANDARDIZE",
+      "explanation": "Algorithme sensible à l'échelle → StandardScaler obligatoire."
+    },
+    {
+      "id": "PR008",
+      "condition": "outlier_ratio > 0.05 AND algorithm_family == 'linear'",
+      "action": "HANDLE_OUTLIERS",
+      "explanation": "Outliers significatifs avec modèle linéaire → traiter via IQR ou RobustScaler."
+    }
+  ],
+
+  "model_selection_rules": [
+    {
+      "id": "MS001",
+      "condition": "n_samples < 1000 AND problem_type == 'classification'",
+      "recommendation": "Logistic Regression ou SVM",
+      "explanation": "Petit dataset + classification → modèles simples, moins de risque d'overfitting."
+    },
+    {
+      "id": "MS002",
+      "condition": "n_samples >= 1000 AND n_samples < 100000 AND problem_type == 'classification'",
+      "recommendation": "Random Forest ou XGBoost",
+      "explanation": "Dataset moyen → ensembles d'arbres, bon compromis biais-variance."
+    },
+    {
+      "id": "MS003",
+      "condition": "n_samples >= 100000",
+      "recommendation": "XGBoost ou LightGBM ou Neural Network",
+      "explanation": "Grand dataset → algorithmes scalables et puissants."
+    },
+    {
+      "id": "MS004",
+      "condition": "n_features > 100 AND n_samples < 10000",
+      "recommendation": "Réduire dimensions avec PCA ou SelectKBest avant modélisation",
+      "explanation": "Malédiction de la dimension : beaucoup de features, peu de samples → réduction dimensionnelle nécessaire."
+    },
+    {
+      "id": "MS005",
+      "condition": "class_imbalance_ratio > 5",
+      "recommendation": "Utiliser SMOTE + class_weight='balanced'",
+      "explanation": "Déséquilibre de classes → rééchantillonnage SMOTE et pondération des classes."
+    },
+    {
+      "id": "MS006",
+      "condition": "interpretability_required == true",
+      "recommendation": "Logistic Regression ou Decision Tree ou utiliser SHAP sur XGBoost",
+      "explanation": "Explicabilité requise → modèle interprétable ou SHAP pour les boîtes noires."
+    }
+  ],
+
+  "evaluation_rules": [
+    {
+      "id": "EV001",
+      "condition": "problem_type == 'classification' AND class_imbalance_ratio > 3",
+      "metric": "F1-Score, ROC-AUC, Precision-Recall Curve",
+      "avoid": "Accuracy",
+      "explanation": "Classes déséquilibrées → l'accuracy est trompeuse, utiliser F1 et AUC."
+    },
+    {
+      "id": "EV002",
+      "condition": "problem_type == 'classification' AND class_imbalance_ratio <= 3",
+      "metric": "Accuracy, F1-Score, Confusion Matrix",
+      "explanation": "Classes équilibrées → l'accuracy est fiable."
+    },
+    {
+      "id": "EV003",
+      "condition": "problem_type == 'regression'",
+      "metric": "RMSE, MAE, R²",
+      "explanation": "Régression → RMSE pour pénaliser les grandes erreurs, MAE pour robustesse."
+    },
+    {
+      "id": "EV004",
+      "condition": "n_samples < 5000",
+      "validation": "K-Fold Cross Validation (k=10)",
+      "explanation": "Petit dataset → validation croisée pour estimation robuste."
+    },
+    {
+      "id": "EV005",
+      "condition": "n_samples >= 5000",
+      "validation": "Train/Validation/Test Split (60/20/20)",
+      "explanation": "Grand dataset → split standard suffisant."
+    }
+  ],
+
+  "deployment_rules": [
+    {
+      "id": "DP001",
+      "condition": "latency_required == 'real_time'",
+      "recommendation": "FastAPI + Docker + model serialization avec joblib/ONNX",
+      "explanation": "Besoin temps réel → API légère, modèle sérialisé pour inférence rapide."
+    },
+    {
+      "id": "DP002",
+      "condition": "latency_required == 'batch'",
+      "recommendation": "Apache Airflow ou Prefect pour orchestration batch",
+      "explanation": "Traitement batch → orchestrateur de pipeline pour exécution planifiée."
+    },
+    {
+      "id": "DP003",
+      "condition": "model_size > 500 AND platform == 'cloud'",
+      "recommendation": "MLflow + AWS SageMaker ou GCP Vertex AI",
+      "explanation": "Grand modèle sur cloud → MLOps platform pour gestion et monitoring."
+    }
+  ]
+}

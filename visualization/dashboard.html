@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DS Expert System — Visualisation</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;600;800&display=swap');
+
+  :root {
+    --bg:       #08090d;
+    --surface:  #10131a;
+    --border:   #1e2535;
+    --accent1:  #00e5ff;
+    --accent2:  #69ff47;
+    --accent3:  #ff6b35;
+    --accent4:  #bf5af2;
+    --accent5:  #ffd60a;
+    --text:     #e8eaf0;
+    --muted:    #4a5270;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── Grid background ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0; z-index: 0;
+    background-image:
+      linear-gradient(rgba(0,229,255,.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,255,.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+  }
+
+  /* ── Header ── */
+  header {
+    position: relative; z-index: 10;
+    padding: 2rem 3rem 1.5rem;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .logo {
+    font-size: 1.6rem; font-weight: 800; letter-spacing: -.02em;
+    background: linear-gradient(90deg, var(--accent1), var(--accent2));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .logo span { font-family: 'Space Mono', monospace; font-size: .8rem;
+               -webkit-text-fill-color: var(--muted); display: block; margin-top:.2rem; }
+
+  /* ── Layout ── */
+  .container { position: relative; z-index: 5; display: grid;
+               grid-template-columns: 340px 1fr; gap: 0; min-height: calc(100vh - 90px); }
+
+  /* ── Left Panel ── */
+  .panel-left {
+    border-right: 1px solid var(--border);
+    padding: 2rem 1.5rem;
+    display: flex; flex-direction: column; gap: 1.5rem;
+    overflow-y: auto; max-height: calc(100vh - 90px);
+  }
+
+  .section-title {
+    font-size: .65rem; font-weight: 700; letter-spacing: .15em;
+    text-transform: uppercase; color: var(--muted);
+    margin-bottom: .8rem;
+  }
+
+  /* ── Input Form ── */
+  .form-group { display: flex; flex-direction: column; gap: .5rem; }
+  .form-group label { font-size: .8rem; color: var(--muted); }
+  textarea, select, input[type=range] {
+    background: var(--surface); border: 1px solid var(--border);
+    color: var(--text); border-radius: 8px; padding: .7rem 1rem;
+    font-family: 'Space Mono', monospace; font-size: .78rem;
+    width: 100%; resize: none; outline: none; transition: border .2s;
+  }
+  textarea:focus, select:focus { border-color: var(--accent1); }
+  textarea { height: 110px; }
+
+  .param-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
+  .param-item label { font-size: .72rem; color: var(--muted); display: flex;
+                      justify-content: space-between; }
+  .param-item label span { color: var(--accent1); font-family: 'Space Mono', monospace; }
+  input[type=range] {
+    padding: 0; height: 4px; border-radius: 2px; cursor: pointer;
+    accent-color: var(--accent1);
+  }
+
+  .btn-analyze {
+    background: linear-gradient(135deg, var(--accent1), var(--accent2));
+    border: none; border-radius: 10px; padding: .85rem;
+    font-family: 'Syne', sans-serif; font-weight: 700;
+    font-size: .95rem; color: #08090d; cursor: pointer;
+    width: 100%; transition: transform .15s, opacity .15s; letter-spacing: .02em;
+  }
+  .btn-analyze:hover { transform: translateY(-2px); opacity: .92; }
+  .btn-analyze:active { transform: translateY(0); }
+
+  /* ── Stats ── */
+  .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; }
+  .stat-box {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: .9rem; text-align: center;
+    transition: border .3s;
+  }
+  .stat-box.highlight { border-color: var(--accent1); }
+  .stat-value { font-size: 1.6rem; font-weight: 800;
+                font-family: 'Space Mono', monospace; color: var(--accent1); }
+  .stat-label { font-size: .7rem; color: var(--muted); margin-top: .2rem; }
+
+  /* ── Rules list ── */
+  .rules-list { display: flex; flex-direction: column; gap: .5rem; }
+  .rule-chip {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: .6rem .9rem;
+    display: flex; align-items: flex-start; gap: .8rem;
+    font-size: .78rem; line-height: 1.4; cursor: pointer;
+    transition: border .2s, background .2s;
+  }
+  .rule-chip:hover { border-color: var(--accent1); background: #131822; }
+  .rule-chip.active { border-color: var(--accent1); background: rgba(0,229,255,.05); }
+  .rule-id {
+    font-family: 'Space Mono', monospace; font-size: .65rem;
+    padding: .2rem .5rem; border-radius: 4px; white-space: nowrap;
+    font-weight: 700; flex-shrink: 0;
+  }
+  .rule-text { color: var(--muted); }
+  .rule-text strong { color: var(--text); display: block; margin-bottom: .1rem; }
+
+  /* ── Right Panel ── */
+  .panel-right { display: flex; flex-direction: column; }
+
+  /* ── Tabs ── */
+  .tabs {
+    display: flex; border-bottom: 1px solid var(--border);
+    padding: 0 2rem;
+  }
+  .tab {
+    padding: 1rem 1.5rem; font-size: .82rem; font-weight: 600;
+    cursor: pointer; color: var(--muted); border-bottom: 2px solid transparent;
+    transition: color .2s, border-color .2s; letter-spacing: .03em;
+  }
+  .tab.active { color: var(--accent1); border-color: var(--accent1); }
+
+  /* ── Tree View ── */
+  #tree-container {
+    flex: 1; overflow: hidden; position: relative;
+    display: none;
+  }
+  #tree-container.active { display: flex; align-items: center; justify-content: center; }
+
+  svg#tree { width: 100%; height: 100%; }
+
+  /* ── D3 Node Styles ── */
+  .node circle {
+    stroke-width: 2; cursor: pointer;
+    filter: drop-shadow(0 0 6px currentColor);
+    transition: r .2s;
+  }
+  .node text {
+    font-family: 'Syne', sans-serif; font-size: 11px;
+    fill: var(--text); pointer-events: none;
+  }
+  .node .label-bg { rx: 6; ry: 6; }
+  .link { fill: none; stroke: var(--border); stroke-width: 1.5; }
+  .link.animated { stroke: var(--accent1); stroke-width: 2;
+                   stroke-dasharray: 6,4; animation: dash 1s linear infinite; }
+  @keyframes dash { to { stroke-dashoffset: -20; } }
+
+  /* ── Tooltip ── */
+  #tooltip {
+    position: fixed; background: #10131aee; border: 1px solid var(--accent1);
+    border-radius: 10px; padding: 1rem 1.2rem; font-size: .82rem;
+    max-width: 280px; pointer-events: none; z-index: 100;
+    opacity: 0; transition: opacity .2s; backdrop-filter: blur(8px);
+  }
+  #tooltip .tt-id { font-family: 'Space Mono', monospace; font-size: .7rem;
+                    color: var(--accent1); margin-bottom: .3rem; }
+  #tooltip .tt-action { font-weight: 700; color: var(--accent2);
+                        margin-bottom: .5rem; font-size: .85rem; }
+  #tooltip .tt-expl { color: var(--muted); line-height: 1.5; }
+  #tooltip .tt-conf { display: inline-block; margin-top: .5rem;
+                      font-family: 'Space Mono', monospace; font-size: .72rem;
+                      color: var(--accent5); }
+
+  /* ── Matrix View ── */
+  #matrix-container { flex:1; overflow-y:auto; padding:2rem; display:none; }
+  #matrix-container.active { display:block; }
+
+  .matrix-section { margin-bottom: 2rem; }
+  .matrix-header {
+    display: flex; align-items: center; gap: 1rem;
+    margin-bottom: 1rem;
+  }
+  .matrix-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink:0; }
+  .matrix-title { font-size: 1rem; font-weight: 700; }
+  .matrix-count { font-family:'Space Mono',monospace; font-size:.72rem;
+                  color:var(--muted); margin-left:auto; }
+
+  .rec-row {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 1rem 1.2rem; margin-bottom: .6rem;
+    display: grid; grid-template-columns: auto 1fr auto;
+    gap: 1rem; align-items: start;
+    transition: border .2s, transform .2s;
+  }
+  .rec-row:hover { border-color: var(--border); transform: translateX(4px); }
+  .rec-badge { font-family:'Space Mono',monospace; font-size:.68rem;
+               padding:.3rem .6rem; border-radius:6px; font-weight:700; white-space:nowrap; }
+  .rec-body .rec-action { font-weight:700; font-size:.88rem; margin-bottom:.3rem; }
+  .rec-body .rec-expl { font-size:.78rem; color:var(--muted); line-height:1.5; }
+  .conf-bar {
+    display: flex; flex-direction: column; align-items: flex-end; gap: .3rem;
+    min-width: 70px;
+  }
+  .conf-num { font-family:'Space Mono',monospace; font-size:.75rem; }
+  .conf-track { width:60px; height:4px; background:var(--border); border-radius:2px; }
+  .conf-fill  { height:4px; border-radius:2px; transition: width .6s ease; }
+
+  /* ── Code View ── */
+  #code-container { flex:1; overflow-y:auto; padding:2rem; display:none; }
+  #code-container.active { display:block; }
+  pre {
+    background: var(--surface); border:1px solid var(--border);
+    border-radius:12px; padding:1.5rem; font-family:'Space Mono',monospace;
+    font-size:.75rem; line-height:1.7; color:#c9d1d9; overflow-x:auto;
+    white-space: pre-wrap; word-break: break-word;
+  }
+  .kw { color: #ff7b72; } .fn { color: #d2a8ff; }
+  .cm { color: #8b949e; font-style:italic; } .st { color: #a5d6ff; }
+  .nm { color: #f8c555; }
+
+  /* ── Trace View ── */
+  #trace-container { flex:1; overflow-y:auto; padding:2rem; display:none; }
+  #trace-container.active { display:block; }
+  .trace-line {
+    font-family:'Space Mono',monospace; font-size:.75rem; line-height:1.8;
+    padding: .1rem 0;
+  }
+  .trace-line.phase { color:var(--accent1); font-weight:700; margin-top:.8rem; }
+  .trace-line.rule  { color:var(--accent2); padding-left:1rem; }
+  .trace-line.info  { color:var(--muted); }
+  .trace-line.end   { color:var(--accent3); margin-top:.8rem; }
+
+  /* ── Empty state ── */
+  .empty-state {
+    flex:1; display:flex; flex-direction:column;
+    align-items:center; justify-content:center;
+    color:var(--muted); gap:1rem; padding:3rem;
+  }
+  .empty-icon { font-size:4rem; opacity:.3; }
+  .empty-text { font-size:.9rem; text-align:center; line-height:1.8; }
+
+  /* ── Loading ── */
+  .loading { display:none; position:absolute; inset:0; background:rgba(8,9,13,.8);
+             z-index:50; align-items:center; justify-content:center;
+             flex-direction:column; gap:1rem; font-size:.9rem; color:var(--accent1); }
+  .loading.show { display:flex; }
+  .spinner {
+    width:40px; height:40px; border:3px solid var(--border);
+    border-top-color:var(--accent1); border-radius:50%;
+    animation: spin .7s linear infinite;
+  }
+  @keyframes spin { to { transform:rotate(360deg); } }
+
+  /* scrollbar */
+  ::-webkit-scrollbar { width:5px; }
+  ::-webkit-scrollbar-track { background:var(--bg); }
+  ::-webkit-scrollbar-thumb { background:var(--border); border-radius:3px; }
+</style>
+</head>
+<body>
+
+<!-- ── Header ── -->
+<header>
+  <div>
+    <div class="logo">🧠 DS Expert System</div>
+    <span style="font-family:'Space Mono',monospace;font-size:.72rem;color:var(--muted);">
+      Système Expert pour Data Scientists — v2.0
+    </span>
+  </div>
+  <div style="font-family:'Space Mono',monospace;font-size:.72rem;color:var(--muted);text-align:right;">
+    <div id="status-dot" style="display:inline-block;width:8px;height:8px;border-radius:50%;
+         background:var(--accent2);margin-right:.5rem;box-shadow:0 0 8px var(--accent2);"></div>
+    Moteur prêt
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- ── LEFT PANEL ── -->
+  <div class="panel-left">
+
+    <!-- Description -->
+    <div>
+      <div class="section-title">📝 Description du Projet</div>
+      <div class="form-group">
+        <select id="examples" onchange="loadExample()">
+          <option value="">— Exemples rapides —</option>
+          <option value="fraud">Détection de fraude (50k, déséquilibré, légal)</option>
+          <option value="price">Prédiction prix immobilier (15k, régression)</option>
+          <option value="churn">Churn Telecom (20k, multiclasse)</option>
+          <option value="cluster">Segmentation clients (8k, non supervisé)</option>
+          <option value="ts">Prévision ventes (série temporelle, 3 ans)</option>
+        </select>
+        <textarea id="desc" placeholder="Décrivez votre dataset, problème, contraintes..."></textarea>
+      </div>
+    </div>
+
+    <!-- Params -->
+    <div>
+      <div class="section-title">⚙️ Paramètres</div>
+      <div class="param-grid">
+        <div class="param-item">
+          <label>Samples <span id="val-samples">5 000</span></label>
+          <input type="range" id="p-samples" min="100" max="500000" value="5000" step="500"
+                 oninput="document.getElementById('val-samples').textContent=Number(this.value).toLocaleString('fr')">
+        </div>
+        <div class="param-item">
+          <label>Features <span id="val-features">20</span></label>
+          <input type="range" id="p-features" min="2" max="500" value="20"
+                 oninput="document.getElementById('val-features').textContent=this.value">
+        </div>
+        <div class="param-item">
+          <label>Déséquilibre <span id="val-imbalance">1.5×</span></label>
+          <input type="range" id="p-imbalance" min="1" max="20" value="1.5" step=".5"
+                 oninput="document.getElementById('val-imbalance').textContent=this.value+'×'">
+        </div>
+        <div class="param-item">
+          <label>Manquants <span id="val-missing">5%</span></label>
+          <input type="range" id="p-missing" min="0" max="0.9" value="0.05" step=".01"
+                 oninput="document.getElementById('val-missing').textContent=Math.round(this.value*100)+'%'">
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:.8rem;margin-top:.8rem;">
+        <div class="form-group">
+          <label style="font-size:.72rem;color:var(--muted);">Type cible</label>
+          <select id="p-target">
+            <option value="categorical">Catégorielle</option>
+            <option value="numerical">Numérique</option>
+            <option value="none">Aucune</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label style="font-size:.72rem;color:var(--muted);">Latence</label>
+          <select id="p-latency">
+            <option value="real_time">Temps réel</option>
+            <option value="batch">Batch</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <button class="btn-analyze" onclick="analyze()">⚡ ANALYSER</button>
+
+    <!-- Stats -->
+    <div>
+      <div class="section-title">📊 Statistiques</div>
+      <div class="stats-grid">
+        <div class="stat-box" id="stat-rules"><div class="stat-value" id="sv-rules">—</div><div class="stat-label">Règles déclenchées</div></div>
+        <div class="stat-box" id="stat-phases"><div class="stat-value" id="sv-phases">—</div><div class="stat-label">Phases actives</div></div>
+        <div class="stat-box"><div class="stat-value" id="sv-conf" style="color:var(--accent2)">—</div><div class="stat-label">Confiance moy.</div></div>
+        <div class="stat-box"><div class="stat-value" id="sv-type" style="color:var(--accent3);font-size:.9rem">—</div><div class="stat-label">Type détecté</div></div>
+      </div>
+    </div>
+
+    <!-- Rules list -->
+    <div>
+      <div class="section-title">📋 Règles Déclenchées</div>
+      <div class="rules-list" id="rules-list">
+        <div style="color:var(--muted);font-size:.78rem;">Lancez une analyse...</div>
+      </div>
+    </div>
+
+  </div><!-- /panel-left -->
+
+  <!-- ── RIGHT PANEL ── -->
+  <div class="panel-right" style="position:relative;">
+
+    <div class="loading" id="loading">
+      <div class="spinner"></div>
+      <span>Raisonnement en cours...</span>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tabs">
+      <div class="tab active" onclick="switchTab('tree',this)">🌲 Arbre</div>
+      <div class="tab" onclick="switchTab('matrix',this)">📋 Matrice</div>
+      <div class="tab" onclick="switchTab('code',this)">💻 Code</div>
+      <div class="tab" onclick="switchTab('trace',this)">🔬 Trace</div>
+    </div>
+
+    <!-- Tree -->
+    <div id="tree-container" class="active">
+      <div class="empty-state" id="tree-empty">
+        <div class="empty-icon">🌲</div>
+        <div class="empty-text">L'arbre de décision apparaîtra ici<br>après l'analyse</div>
+      </div>
+      <svg id="tree"></svg>
+    </div>
+
+    <!-- Matrix -->
+    <div id="matrix-container">
+      <div class="empty-state" id="matrix-empty">
+        <div class="empty-icon">📋</div>
+        <div class="empty-text">Les recommandations apparaîtront ici</div>
+      </div>
+      <div id="matrix-content"></div>
+    </div>
+
+    <!-- Code -->
+    <div id="code-container">
+      <div class="empty-state" id="code-empty">
+        <div class="empty-icon">💻</div>
+        <div class="empty-text">Le code généré apparaîtra ici</div>
+      </div>
+      <pre id="code-content" style="display:none"></pre>
+    </div>
+
+    <!-- Trace -->
+    <div id="trace-container">
+      <div class="empty-state" id="trace-empty">
+        <div class="empty-icon">🔬</div>
+        <div class="empty-text">La trace de raisonnement apparaîtra ici</div>
+      </div>
+      <div id="trace-content"></div>
+    </div>
+
+  </div><!-- /panel-right -->
+</div><!-- /container -->
+
+<div id="tooltip"></div>
+
+<script>
+// ════════════════════════════════════════════════════════════════════════════
+// KNOWLEDGE BASE (inline — miroir de rules.json)
+// ════════════════════════════════════════════════════════════════════════════
+
+const KB = {
+  problem_types: [
+    { id:"PT001", name:"Classification Binaire",   color:"#ef5350",
+      condition: f => f.target_type==="categorical" && f.target_unique_values<=2,
+      algorithms:["Logistic Regression","Random Forest","XGBoost","SVM"],
+      explanation:"Cible catégorielle à 2 classes → classification binaire." },
+    { id:"PT002", name:"Classification Multiclasse", color:"#ef5350",
+      condition: f => f.target_type==="categorical" && f.target_unique_values>2,
+      algorithms:["Random Forest","XGBoost","SoftMax Regression"],
+      explanation:"Cible catégorielle multi-classes → classification multiclasse." },
+    { id:"PT003", name:"Régression",               color:"#ef5350",
+      condition: f => f.target_type==="numerical",
+      algorithms:["Linear Regression","Ridge","Lasso","XGBoost Regressor"],
+      explanation:"Cible numérique continue → régression." },
+    { id:"PT004", name:"Clustering",               color:"#ef5350",
+      condition: f => f.target_type==="none",
+      algorithms:["K-Means","DBSCAN","Hierarchical","Gaussian Mixture"],
+      explanation:"Pas de cible → apprentissage non supervisé, clustering." },
+  ],
+  preprocessing: [
+    { id:"PR001", color:"#4fc3f7",
+      condition: f => f.missing>0.4,
+      action:"DROP_COLUMN",
+      explanation:"> 40% valeurs manquantes → supprimer la colonne." },
+    { id:"PR002", color:"#4fc3f7",
+      condition: f => f.missing>0.05 && f.missing<=0.4,
+      action:"IMPUTE_MEDIAN",
+      explanation:"Manquants modérés → imputation par médiane." },
+    { id:"PR003", color:"#4fc3f7",
+      condition: f => f.missing>0.05 && f.target_type==="categorical",
+      action:"IMPUTE_MODE",
+      explanation:"Variable catégorielle avec manquants → imputation par mode." },
+    { id:"PR004", color:"#4fc3f7",
+      condition: f => f.samples>0,
+      action:"STANDARDIZE",
+      explanation:"Pipeline standard → StandardScaler sur features numériques." },
+  ],
+  model_selection: [
+    { id:"MS001", color:"#81c784",
+      condition: f => f.samples<1000,
+      action:"Logistic Regression / SVM",
+      explanation:"Petit dataset → modèles simples, moins d'overfitting." },
+    { id:"MS002", color:"#81c784",
+      condition: f => f.samples>=1000 && f.samples<100000,
+      action:"Random Forest / XGBoost",
+      explanation:"Dataset moyen → ensembles d'arbres, bon compromis biais-variance." },
+    { id:"MS003", color:"#81c784",
+      condition: f => f.samples>=100000,
+      action:"XGBoost / LightGBM / Neural Network",
+      explanation:"Grand dataset → algorithmes scalables et puissants." },
+    { id:"MS004", color:"#81c784",
+      condition: f => f.features>100,
+      action:"PCA / SelectKBest (réduction dim.)",
+      explanation:"Beaucoup de features → réduction dimensionnelle nécessaire." },
+    { id:"MS005", color:"#81c784",
+      condition: f => f.imbalance>5,
+      action:"SMOTE + class_weight='balanced'",
+      explanation:"Déséquilibre > 5× → SMOTE et pondération des classes." },
+  ],
+  evaluation: [
+    { id:"EV001", color:"#ffb74d",
+      condition: f => f.imbalance>3,
+      action:"F1-Score, ROC-AUC, PR-Curve",
+      explanation:"Classes déséquilibrées → accuracy trompeuse, utiliser F1 & AUC." },
+    { id:"EV002", color:"#ffb74d",
+      condition: f => f.imbalance<=3 && f.target_type==="categorical",
+      action:"Accuracy, F1, Confusion Matrix",
+      explanation:"Classes équilibrées → accuracy fiable." },
+    { id:"EV003", color:"#ffb74d",
+      condition: f => f.target_type==="numerical",
+      action:"RMSE, MAE, R²",
+      explanation:"Régression → RMSE pénalise les grandes erreurs." },
+    { id:"EV004", color:"#ffb74d",
+      condition: f => f.samples<5000,
+      action:"K-Fold Cross Validation (k=10)",
+      explanation:"Petit dataset → validation croisée pour estimation robuste." },
+    { id:"EV005", color:"#ffb74d",
+      condition: f => f.samples>=5000,
+      action:"Train / Val / Test Split 60/20/20",
+      explanation:"Grand dataset → split standard suffisant." },
+  ],
+  deployment: [
+    { id:"DP001", color:"#ce93d8",
+      condition: f => f.latency==="real_time",
+      action:"FastAPI + Docker + joblib/ONNX",
+      explanation:"Temps réel → API légère, modèle sérialisé." },
+    { id:"DP002", color:"#ce93d8",
+      condition: f => f.latency==="batch",
+      action:"Airflow / Prefect (orchestration batch)",
+      explanation:"Batch → orchestrateur de pipeline planifié." },
+  ],
+};
+
+const EXAMPLES = {
+  fraud:   { desc:"Dataset de 50000 transactions bancaires, classification binaire fraude. Classes très déséquilibrées. Modèle explicable pour audit légal. API temps réel AWS.", samples:50000, features:35, imbalance:12, missing:.15, target:"categorical", latency:"real_time" },
+  price:   { desc:"Prédire le prix de maisons avec 15000 exemples et 25 features numériques. Distribution asymétrique. Batch quotidien.", samples:15000, features:25, imbalance:1, missing:.08, target:"numerical", latency:"batch" },
+  churn:   { desc:"Prédire si un client va résilier son abonnement (churn). 20000 lignes, 40 features catégorielles. Déséquilibre modéré.", samples:20000, features:40, imbalance:4, missing:.12, target:"categorical", latency:"real_time" },
+  cluster: { desc:"Segmentation de 8000 clients sans étiquettes pour trouver des groupes naturels.", samples:8000, features:18, imbalance:1, missing:.03, target:"none", latency:"batch" },
+  ts:      { desc:"Série temporelle de ventes journalières sur 3 ans. Prévision à 30 jours avec tendances saisonnières.", samples:1095, features:12, imbalance:1, missing:.01, target:"numerical", latency:"batch" },
+};
+
+function loadExample() {
+  const k = document.getElementById('examples').value;
+  if (!k) return;
+  const e = EXAMPLES[k];
+  document.getElementById('desc').value = e.desc;
+  document.getElementById('p-samples').value = e.samples;
+  document.getElementById('val-samples').textContent = e.samples.toLocaleString('fr');
+  document.getElementById('p-features').value = e.features;
+  document.getElementById('val-features').textContent = e.features;
+  document.getElementById('p-imbalance').value = e.imbalance;
+  document.getElementById('val-imbalance').textContent = e.imbalance + '×';
+  document.getElementById('p-missing').value = e.missing;
+  document.getElementById('val-missing').textContent = Math.round(e.missing*100) + '%';
+  document.getElementById('p-target').value = e.target;
+  document.getElementById('p-latency').value = e.latency;
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// INFERENCE ENGINE (JS)
+// ════════════════════════════════════════════════════════════════════════════
+
+function runInference(facts) {
+  const recs = [];
+  const trace = ["=== DÉBUT DU RAISONNEMENT ===",
+                 `Faits: samples=${facts.samples}, features=${facts.features}, target=${facts.target_type}`];
+
+  // Phase 1
+  trace.push("\n[Phase 1] Détection du type de problème...");
+  let pt = null;
+  for (const r of KB.problem_types) {
+    if (r.condition(facts)) {
+      pt = r;
+      recs.push({ ...r, category:"Type de Problème", confidence:.95 });
+      trace.push(`  ✅ Règle ${r.id} → ${r.name}`);
+      break;
+    }
+  }
+
+  // Phase 2
+  trace.push("\n[Phase 2] Prétraitement...");
+  for (const r of KB.preprocessing) {
+    if (r.condition(facts)) {
+      recs.push({ ...r, category:"Prétraitement", confidence:.90 });
+      trace.push(`  ✅ Règle ${r.id} → ${r.action}`);
+    }
+  }
+
+  // Phase 3
+  trace.push("\n[Phase 3] Sélection du modèle...");
+  for (const r of KB.model_selection) {
+    if (r.condition(facts)) {
+      recs.push({ ...r, category:"Sélection du Modèle", confidence:.85 });
+      trace.push(`  ✅ Règle ${r.id} → ${r.action}`);
+    }
+  }
+
+  // Phase 4
+  trace.push("\n[Phase 4] Évaluation...");
+  for (const r of KB.evaluation) {
+    if (r.condition(facts)) {
+      recs.push({ ...r, category:"Évaluation", confidence:.92 });
+      trace.push(`  ✅ Règle ${r.id} → ${r.action}`);
+    }
+  }
+
+  // Phase 5
+  trace.push("\n[Phase 5] Déploiement...");
+  for (const r of KB.deployment) {
+    if (r.condition(facts)) {
+      recs.push({ ...r, category:"Déploiement", confidence:.80 });
+      trace.push(`  ✅ Règle ${r.id} → ${r.action}`);
+    }
+  }
+
+  trace.push(`\n=== FIN — ${recs.length} recommandations ===`);
+  return { recs, trace, problemType: pt };
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// MAIN ANALYZE
+// ════════════════════════════════════════════════════════════════════════════
+
+let currentResult = null;
+
+function analyze() {
+  const loading = document.getElementById('loading');
+  loading.classList.add('show');
+
+  setTimeout(() => {
+    const facts = {
+      samples:     +document.getElementById('p-samples').value,
+      features:    +document.getElementById('p-features').value,
+      imbalance:   +document.getElementById('p-imbalance').value,
+      missing:     +document.getElementById('p-missing').value,
+      target_type: document.getElementById('p-target').value,
+      latency:     document.getElementById('p-latency').value,
+      target_unique_values: document.getElementById('p-target').value === 'categorical' ? 2 : 10,
+    };
+    // Multiclasse auto-detection from text
+    const desc = document.getElementById('desc').value.toLowerCase();
+    if (desc.includes('multiclasse') || desc.includes('plusieurs classes')) facts.target_unique_values = 5;
+
+    const result = runInference(facts);
+    currentResult = { facts, ...result };
+
+    loading.classList.remove('show');
+    updateStats(result);
+    updateRulesList(result.recs);
+    renderTree(result.recs, result.problemType, facts);
+    renderMatrix(result.recs);
+    renderCode(facts, result.recs, result.problemType);
+    renderTrace(result.trace);
+  }, 600);
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// STATS
+// ════════════════════════════════════════════════════════════════════════════
+
+function updateStats(result) {
+  const { recs, problemType } = result;
+  const cats = new Set(recs.map(r => r.category));
+  const avgConf = recs.length ? (recs.reduce((s,r)=>s+r.confidence,0)/recs.length*100).toFixed(0)+'%' : '—';
+  document.getElementById('sv-rules').textContent  = recs.length;
+  document.getElementById('sv-phases').textContent = cats.size;
+  document.getElementById('sv-conf').textContent   = avgConf;
+  document.getElementById('sv-type').textContent   = problemType ? problemType.name.split(' ').slice(0,2).join(' ') : '—';
+  ['stat-rules','stat-phases'].forEach(id => document.getElementById(id).classList.add('highlight'));
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// RULES LIST (sidebar)
+// ════════════════════════════════════════════════════════════════════════════
+
+const CAT_COLORS = {
+  "Type de Problème": "#ef5350", "Prétraitement": "#4fc3f7",
+  "Sélection du Modèle": "#81c784", "Évaluation": "#ffb74d", "Déploiement": "#ce93d8"
+};
+
+function updateRulesList(recs) {
+  const el = document.getElementById('rules-list');
+  el.innerHTML = recs.map(r => `
+    <div class="rule-chip" data-id="${r.id}" onclick="highlightNode('${r.id}')">
+      <span class="rule-id" style="background:${r.color}22;color:${r.color};">${r.id}</span>
+      <div class="rule-text"><strong>${r.action}</strong>${r.explanation}</div>
+    </div>
+  `).join('');
+}
+
+function highlightNode(id) {
+  d3.selectAll('.node circle').each(function(d) {
+    if (d && d.data && d.data.id === id) {
+      d3.select(this.parentNode).select('circle')
+        .transition().duration(300).attr('r', 22)
+        .transition().duration(300).attr('r', d3.select(this).attr('r'));
+    }
+  });
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// D3 TREE
+// ════════════════════════════════════════════════════════════════════════════
+
+function buildTreeData(recs, facts) {
+  const root = { id:"ROOT", name:"Dataset Analysé",
+                 info:`${facts.samples.toLocaleString('fr')} samples · ${facts.features} features`,
+                 color:"#00e5ff", children:[] };
+
+  const cats = {};
+  for (const r of recs) {
+    if (!cats[r.category]) cats[r.category] = { id:"CAT_"+r.category, name:r.category,
+                                                  color:r.color, children:[] };
+    cats[r.category].children.push({ id:r.id, name:r.action, explanation:r.explanation,
+                                      confidence:r.confidence, color:r.color,
+                                      category:r.category, children:[] });
+  }
+  root.children = Object.values(cats);
+  return root;
+}
+
+function renderTree(recs, pt, facts) {
+  const container = document.getElementById('tree-container');
+  const empty     = document.getElementById('tree-empty');
+  const svgEl     = document.getElementById('tree');
+
+  empty.style.display = 'none';
+  svgEl.style.display = 'block';
+
+  const W = container.clientWidth || 900;
+  const H = container.clientHeight || 600;
+
+  d3.select('#tree').selectAll('*').remove();
+
+  const svg = d3.select('#tree')
+    .attr('width', W).attr('height', H);
+
+  const g = svg.append('g').attr('transform', `translate(${W*.1},${H*.5})`);
+
+  // Zoom
+  svg.call(d3.zoom().scaleExtent([.3, 2])
+    .on('zoom', e => g.attr('transform', e.transform)));
+
+  const treeData = buildTreeData(recs, facts);
+  const hierarchy = d3.hierarchy(treeData);
+  const treeLayout = d3.tree().size([H*.8, W*.75]);
+  treeLayout(hierarchy);
+
+  // Links
+  g.selectAll('.link')
+    .data(hierarchy.links())
+    .join('path')
+    .attr('class', 'link')
+    .attr('d', d3.linkHorizontal().x(d=>d.y).y(d=>d.x))
+    .style('stroke', d => d.target.data.color + '55')
+    .style('stroke-width', 1.5);
+
+  // Nodes
+  const node = g.selectAll('.node')
+    .data(hierarchy.descendants())
+    .join('g')
+    .attr('class', 'node')
+    .attr('transform', d => `translate(${d.y},${d.x})`)
+    .on('mouseover', (event, d) => showTooltip(event, d.data))
+    .on('mousemove', (event) => moveTooltip(event))
+    .on('mouseout', hideTooltip)
+    .on('click', (event, d) => {
+      document.querySelectorAll('.rule-chip').forEach(c => {
+        c.classList.toggle('active', c.dataset.id === d.data.id);
+      });
+    });
+
+  const getR = d => d.depth===0?18 : d.depth===1?14 : 10;
+
+  node.append('circle')
+    .attr('r', getR)
+    .style('fill', d => d.data.color + '22')
+    .style('stroke', d => d.data.color)
+    .style('color', d => d.data.color);
+
+  // Labels
+  node.append('text')
+    .attr('dy', d => d.depth===2 ? -18 : 0)
+    .attr('dx', d => d.depth===0 ? 22 : d.depth===1 ? 18 : 14)
+    .style('font-size', d => d.depth===0 ? '13px' : d.depth===1 ? '11px' : '10px')
+    .style('font-weight', d => d.depth < 2 ? '700' : '400')
+    .style('fill', d => d.depth===0 ? '#fff' : d.data.color)
+    .text(d => d.data.name.length > 28 ? d.data.name.slice(0,26)+'…' : d.data.name);
+
+  if (facts.info) {
+    node.filter(d=>d.depth===0).append('text')
+      .attr('dy', 14).attr('dx', 22)
+      .style('font-size','9px').style('fill','#4a5270')
+      .text(d => d.data.info || '');
+  }
+
+  // Confidence badges for leaf nodes
+  node.filter(d=>d.depth===2).append('text')
+    .attr('dy', 22).attr('dx', 0)
+    .attr('text-anchor','middle')
+    .style('font-size','9px').style('fill','#4a5270')
+    .style('font-family','Space Mono, monospace')
+    .text(d => d.data.confidence ? (d.data.confidence*100).toFixed(0)+'%' : '');
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// TOOLTIP
+// ════════════════════════════════════════════════════════════════════════════
+
+function showTooltip(event, data) {
+  if (!data.explanation) return;
+  const tt = document.getElementById('tooltip');
+  tt.innerHTML = `
+    <div class="tt-id">${data.id} · ${data.category||''}</div>
+    <div class="tt-action">${data.name}</div>
+    <div class="tt-expl">${data.explanation}</div>
+    ${data.confidence ? `<span class="tt-conf">Confiance : ${(data.confidence*100).toFixed(0)}%</span>` : ''}
+  `;
+  tt.style.opacity = '1';
+  moveTooltip(event);
+}
+function moveTooltip(event) {
+  const tt = document.getElementById('tooltip');
+  tt.style.left = (event.clientX + 14) + 'px';
+  tt.style.top  = (event.clientY - 20) + 'px';
+}
+function hideTooltip() {
+  document.getElementById('tooltip').style.opacity = '0';
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// MATRIX
+// ════════════════════════════════════════════════════════════════════════════
+
+function renderMatrix(recs) {
+  const empty   = document.getElementById('matrix-empty');
+  const content = document.getElementById('matrix-content');
+  empty.style.display = 'none'; content.style.display = 'block';
+
+  const cats = {};
+  for (const r of recs) {
+    (cats[r.category] = cats[r.category]||[]).push(r);
+  }
+
+  content.innerHTML = Object.entries(cats).map(([cat, items]) => `
+    <div class="matrix-section">
+      <div class="matrix-header">
+        <div class="matrix-dot" style="background:${items[0].color};box-shadow:0 0 6px ${items[0].color}"></div>
+        <div class="matrix-title" style="color:${items[0].color}">${cat}</div>
+        <div class="matrix-count">${items.length} règle(s)</div>
+      </div>
+      ${items.map(r => {
+        const pct = (r.confidence*100).toFixed(0);
+        return `
+        <div class="rec-row" style="border-color:${r.color}33">
+          <span class="rec-badge" style="background:${r.color}22;color:${r.color}">${r.id}</span>
+          <div class="rec-body">
+            <div class="rec-action" style="color:${r.color}">${r.action}</div>
+            <div class="rec-expl">${r.explanation}</div>
+          </div>
+          <div class="conf-bar">
+            <span class="conf-num" style="color:${r.color}">${pct}%</span>
+            <div class="conf-track">
+              <div class="conf-fill" style="width:${pct}%;background:${r.color}"></div>
+            </div>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>
+  `).join('');
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// CODE GENERATOR (JS)
+// ════════════════════════════════════════════════════════════════════════════
+
+function renderCode(facts, recs, pt) {
+  const empty   = document.getElementById('code-empty');
+  const content = document.getElementById('code-content');
+  empty.style.display = 'none'; content.style.display = 'block';
+
+  const isReg  = facts.target_type === 'numerical';
+  const isClus = facts.target_type === 'none';
+  const model  = facts.samples < 1000 ? 'LogisticRegression(max_iter=1000)'
+               : facts.imbalance > 5  ? `XGBClassifier(scale_pos_weight=${facts.imbalance})`
+               : isReg                 ? 'XGBRegressor(n_estimators=200)'
+               : isClus                ? 'KMeans(n_clusters=5, random_state=42)'
+               : 'XGBClassifier(n_estimators=200, learning_rate=0.05)';
+
+  const metricCode = isReg   ? `from sklearn.metrics import mean_squared_error, r2_score
+y_pred = pipeline.predict(X_test)
+print(f"RMSE: {mean_squared_error(y_test,y_pred,squared=False):.4f}")
+print(f"R²  : {r2_score(y_test, y_pred):.4f}")`
+  : isClus ? `labels = pipeline.fit_predict(X)
+from sklearn.metrics import silhouette_score
+print(f"Silhouette: {silhouette_score(X, labels):.4f}")`
+  : facts.imbalance > 3 ? `from sklearn.metrics import classification_report, roc_auc_score
+y_pred = pipeline.predict(X_test)
+y_prob = pipeline.predict_proba(X_test)[:,1]
+print(classification_report(y_test, y_pred))
+print(f"ROC-AUC: {roc_auc_score(y_test, y_prob):.4f}")`
+  : `from sklearn.metrics import classification_report, roc_auc_score
+y_pred = pipeline.predict(X_test)
+y_prob = pipeline.predict_proba(X_test)[:,1]
+print(classification_report(y_test, y_pred))
+print(f"ROC-AUC: {roc_auc_score(y_test, y_prob):.4f}")`;
+
+  const smoteCode = (!isReg && !isClus && facts.imbalance > 5) ? `
+# ── Rééchantillonnage SMOTE (déséquilibre détecté: ${facts.imbalance}×)
+from imblearn.over_sampling import SMOTE
+X_train, y_train = SMOTE(random_state=42).fit_resample(X_train, y_train)
+` : '';
+
+  const code = `# ══════════════════════════════════════════════════════════
+# 🧠 Généré par DS Expert System
+# Problème : ${pt ? pt.name : facts.target_type}
+# Dataset  : ${facts.samples.toLocaleString('fr')} samples, ${facts.features} features
+# ══════════════════════════════════════════════════════════
+
+import pandas as pd
+import numpy as np
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.impute import SimpleImputer
+from sklearn.compose import ColumnTransformer
+from sklearn.model_selection import train_test_split
+${isReg ? 'from xgboost import XGBRegressor' : isClus ? 'from sklearn.cluster import KMeans' : 'from xgboost import XGBClassifier\nfrom sklearn.linear_model import LogisticRegression'}
+import warnings; warnings.filterwarnings("ignore")
+
+# ── 1. Chargement ─────────────────────────────────────────
+df = pd.read_csv("data.csv")
+print(f"Shape: {df.shape}")
+${isClus ? 'X = df.copy()' : `TARGET = "target"  # ← Remplacer
+X = df.drop(columns=[TARGET])
+y = df[TARGET]`}
+
+# ── 2. Prétraitement ──────────────────────────────────────
+num_cols = X.select_dtypes(include=["int64","float64"]).columns.tolist()
+cat_cols = X.select_dtypes(include=["object","category"]).columns.tolist()
+
+num_pipe = Pipeline([
+    ("imputer", SimpleImputer(strategy="median")),
+    ("scaler",  StandardScaler()),
+])
+cat_pipe = Pipeline([
+    ("imputer", SimpleImputer(strategy="most_frequent")),
+])
+preprocessor = ColumnTransformer([
+    ("num", num_pipe, num_cols),
+    ("cat", cat_pipe, cat_cols),
+])
+
+# ── 3. Split ──────────────────────────────────────────────
+${isClus ? '# Pas de split pour le clustering' : `X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42${facts.imbalance>3?', stratify=y':''}
+)
+print(f"Train: {X_train.shape} | Test: {X_test.shape}")`}
+${smoteCode}
+# ── 4. Pipeline + Modèle ──────────────────────────────────
+pipeline = Pipeline([
+    ("preprocessor", preprocessor),
+    ("model", ${model}),
+])
+pipeline.fit(X_train${isClus?'':', y_train'})
+print("✅ Modèle entraîné.")
+
+# ── 5. Évaluation ────────────────────────────────────────
+${metricCode}
+
+# ── 6. Sauvegarde ────────────────────────────────────────
+import joblib
+joblib.dump(pipeline, "model_pipeline.pkl")
+print("✅ Pipeline sauvegardé → model_pipeline.pkl")
+`;
+
+  content.textContent = code;
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// TRACE
+// ════════════════════════════════════════════════════════════════════════════
+
+function renderTrace(trace) {
+  const empty   = document.getElementById('trace-empty');
+  const content = document.getElementById('trace-content');
+  empty.style.display = 'none'; content.style.display = 'block';
+
+  content.innerHTML = trace.map(line => {
+    let cls = 'info';
+    if (line.includes('[Phase')) cls = 'phase';
+    else if (line.includes('✅')) cls = 'rule';
+    else if (line.includes('===')) cls = 'end';
+    return `<div class="trace-line ${cls}">${line}</div>`;
+  }).join('');
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// TABS
+// ════════════════════════════════════════════════════════════════════════════
+
+function switchTab(name, el) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  ['tree','matrix','code','trace'].forEach(t => {
+    document.getElementById(t+'-container').classList.toggle('active', t===name);
+  });
+  if (name === 'tree' && currentResult) {
+    setTimeout(() => renderTree(currentResult.recs, currentResult.problemType, currentResult.facts), 50);
+  }
+}
+
+// Auto-resize tree on load
+window.addEventListener('resize', () => {
+  if (currentResult) renderTree(currentResult.recs, currentResult.problemType, currentResult.facts);
+});
+</script>
+</body>
+</html>
